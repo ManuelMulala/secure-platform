@@ -1,0 +1,12 @@
+{"Version":"2012-10-17","Statement":[
+ {"Sid":"AclCheck","Effect":"Allow","Principal":{"Service":"cloudtrail.amazonaws.com"},"Action":"s3:GetBucketAcl",
+  "Resource":"arn:aws:s3:::org-cloudtrail-o-s1tmd4mi5o-eu-west-1","Condition":{"StringEquals":{"aws:SourceArn":"arn:aws:cloudtrail:eu-west-1:586481704498:trail/org-trail"}}},
+ {"Sid":"ManagementAccountWrite","Effect":"Allow","Principal":{"Service":"cloudtrail.amazonaws.com"},"Action":"s3:PutObject",
+  "Resource":"arn:aws:s3:::org-cloudtrail-o-s1tmd4mi5o-eu-west-1/AWSLogs/586481704498/*",
+  "Condition":{"StringEquals":{"s3:x-amz-acl":"bucket-owner-full-control","aws:SourceArn":"arn:aws:cloudtrail:eu-west-1:586481704498:trail/org-trail"}}},
+ {"Sid":"OrganizationWrite","Effect":"Allow","Principal":{"Service":"cloudtrail.amazonaws.com"},"Action":"s3:PutObject",
+  "Resource":"arn:aws:s3:::org-cloudtrail-o-s1tmd4mi5o-eu-west-1/AWSLogs/o-s1tmd4mi5o/*",
+  "Condition":{"StringEquals":{"s3:x-amz-acl":"bucket-owner-full-control","aws:SourceArn":"arn:aws:cloudtrail:eu-west-1:586481704498:trail/org-trail"}}},
+ {"Sid":"DenyInsecureTransport","Effect":"Deny","Principal":"*","Action":"s3:*",
+  "Resource":["arn:aws:s3:::org-cloudtrail-o-s1tmd4mi5o-eu-west-1","arn:aws:s3:::org-cloudtrail-o-s1tmd4mi5o-eu-west-1/*"],
+  "Condition":{"Bool":{"aws:SecureTransport":"false"}}}]}
