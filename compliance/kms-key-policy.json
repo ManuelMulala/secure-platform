@@ -5,26 +5,76 @@
     {
       "Sid": "AccountAdminsUseIamPolicies",
       "Effect": "Allow",
-      "Principal": { "AWS": "arn:aws:iam::__ACCT__:root" },
+      "Principal": {
+        "AWS": "arn:aws:iam::__ACCT__:root"
+      },
       "Action": "kms:*",
       "Resource": "*"
     },
     {
       "Sid": "ConfigDeliveryToEncryptedBucket",
       "Effect": "Allow",
-      "Principal": { "Service": "config.amazonaws.com" },
-      "Action": ["kms:Decrypt", "kms:GenerateDataKey"],
+      "Principal": {
+        "Service": "config.amazonaws.com"
+      },
+      "Action": [
+        "kms:Decrypt",
+        "kms:GenerateDataKey"
+      ],
       "Resource": "*",
-      "Condition": { "StringEquals": { "aws:SourceAccount": "__ACCT__" } }
+      "Condition": {
+        "StringEquals": {
+          "aws:SourceAccount": "__ACCT__"
+        }
+      }
     },
     {
       "Sid": "CloudWatchLogsEncryption",
       "Effect": "Allow",
-      "Principal": { "Service": "logs.__REGION__.amazonaws.com" },
-      "Action": ["kms:Encrypt", "kms:Decrypt", "kms:ReEncrypt*", "kms:GenerateDataKey*", "kms:Describe*"],
+      "Principal": {
+        "Service": "logs.__REGION__.amazonaws.com"
+      },
+      "Action": [
+        "kms:Encrypt",
+        "kms:Decrypt",
+        "kms:ReEncrypt*",
+        "kms:GenerateDataKey*",
+        "kms:Describe*"
+      ],
       "Resource": "*",
       "Condition": {
-        "ArnLike": { "kms:EncryptionContext:aws:logs:arn": "arn:aws:logs:__REGION__:__ACCT__:*" }
+        "ArnLike": {
+          "kms:EncryptionContext:aws:logs:arn": "arn:aws:logs:__REGION__:__ACCT__:*"
+        }
+      }
+    },
+    {
+      "Sid": "AutoScalingUseKeyForEbs",
+      "Effect": "Allow",
+      "Principal": {
+        "AWS": "arn:aws:iam::__ACCT__:role/aws-service-role/autoscaling.amazonaws.com/AWSServiceRoleForAutoScaling"
+      },
+      "Action": [
+        "kms:Encrypt",
+        "kms:Decrypt",
+        "kms:ReEncrypt*",
+        "kms:GenerateDataKey*",
+        "kms:DescribeKey"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "AutoScalingGrantsForEbs",
+      "Effect": "Allow",
+      "Principal": {
+        "AWS": "arn:aws:iam::__ACCT__:role/aws-service-role/autoscaling.amazonaws.com/AWSServiceRoleForAutoScaling"
+      },
+      "Action": "kms:CreateGrant",
+      "Resource": "*",
+      "Condition": {
+        "Bool": {
+          "kms:GrantIsForAWSResource": "true"
+        }
       }
     }
   ]

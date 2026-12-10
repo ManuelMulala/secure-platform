@@ -30,7 +30,10 @@ jobs:
         run: aws sts get-caller-identity
 
       - name: Validate templates
-        run: aws cloudformation validate-template --template-body file://cfn/artifacts.yml
+        run: |
+          aws cloudformation validate-template --template-body file://cfn/artifacts.yml >/dev/null
+          aws cloudformation validate-template --template-body file://cfn/app.yml >/dev/null
+          echo "templates valid"
 
       - name: Deploy artifacts stack (SSE-KMS with the platform key)
         run: |
@@ -47,6 +50,44 @@ jobs:
           aws s3 cp build-info.txt "s3://$BUCKET/build-info.txt"
           echo "BUCKET=$BUCKET" >> "$GITHUB_ENV"
 
+      - name: Deploy app stack (ALB, WAF, HTTPS once a certificate exists)
+        run: |
+          ACCT=$(aws sts get-caller-identity --query Account --output text)
+          KEY_ARN=$(aws kms describe-key --key-id alias/sp-platform --query KeyMetadata.Arn --output text)
+          VPC=$(aws ec2 describe-vpcs --filters Name=isDefault,Values=true --query 'Vpcs[0].VpcId' --output text)
+          SUBNETS=$(aws ec2 describe-subnets --filters Name=vpc-id,Values=$VPC Name=default-for-az,Values=true \
+            --query 'Subnets[].SubnetId' --output text | tr '\t' ',')
+          DNS=$(aws cloudformation describe-stacks --stack-name sp-app \
+            --query "Stacks[0].Outputs[?OutputKey=='AlbDnsName'].OutputValue" --output text 2>/dev/null | tr 'A-Z' 'a-z' || true)
+          CERT=none
+          if [ -n "$DNS" ] && [ "$DNS" != "none" ]; then
+            found=$(aws acm list-certificates --query "CertificateSummaryList[?DomainName=='$DNS'].CertificateArn | [0]" --output text)
+            [ "$found" != "None" ] && [ -n "$found" ] && CERT=$found
+          fi
+          echo "certificate: $CERT"
+          aws cloudformation deploy --stack-name sp-app --template-file cfn/app.yml --no-fail-on-empty-changeset \
+            --parameter-overrides VpcId=$VPC SubnetIds=$SUBNETS KmsKeyArn=$KEY_ARN \
+              AlertTopicArn=arn:aws:sns:${AWS_REGION}:${ACCT}:sp-security-alerts CertificateArn=$CERT
+          aws cloudformation describe-stacks --stack-name sp-app --query 'Stacks[0].Outputs' --output table
+          echo "APP_DNS=$(aws cloudformation describe-stacks --stack-name sp-app \
+            --query "Stacks[0].Outputs[?OutputKey=='AlbDnsName'].OutputValue" --output text)" >> "$GITHUB_ENV"
+          echo "HTTPS=$([ "$CERT" = none ] && echo false || echo true)" >> "$GITHUB_ENV"
+      - name: Smoke test the app through the ALB
+        run: |
+          for i in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "http://$APP_DNS/" || true)
+            echo "attempt $i: http://$APP_DNS/ -> $code"
+            if [ "$HTTPS" = true ] && [ "$code" = 301 ]; then break; fi
+            if [ "$HTTPS" = false ] && [ "$code" = 200 ]; then break; fi
+            sleep 10
+          done
+          if [ "$HTTPS" = true ]; then
+            curl -sI "http://$APP_DNS/" | grep -i '^location'
+            test "$(curl -sk -o /dev/null -w '%{http_code}' "https://$APP_DNS/")" = 200
+            echo "HTTPS 200 and HTTP->HTTPS redirect OK"
+          else
+            test "$code" = 200 && echo "HTTP 200 OK (no certificate yet)"
+          fi
       - name: Permission boundary check - destructive S3 actions must be denied
         run: |
           set +e

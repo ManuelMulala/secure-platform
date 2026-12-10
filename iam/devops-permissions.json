@@ -4,7 +4,11 @@
     {
       "Sid": "WhoAmI",
       "Effect": "Allow",
-      "Action": ["sts:GetCallerIdentity", "cloudformation:ValidateTemplate", "cloudformation:GetTemplateSummary"],
+      "Action": [
+        "sts:GetCallerIdentity",
+        "cloudformation:ValidateTemplate",
+        "cloudformation:GetTemplateSummary"
+      ],
       "Resource": "*"
     },
     {
@@ -41,7 +45,10 @@
         "s3:DeleteObject",
         "s3:DeleteBucket"
       ],
-      "Resource": ["arn:aws:s3:::sp-*", "arn:aws:s3:::sp-*/*"]
+      "Resource": [
+        "arn:aws:s3:::sp-*",
+        "arn:aws:s3:::sp-*/*"
+      ]
     },
     {
       "Sid": "FindPlatformKey",
@@ -52,11 +59,144 @@
     {
       "Sid": "UsePlatformKeyForS3",
       "Effect": "Allow",
-      "Action": ["kms:GenerateDataKey", "kms:Decrypt"],
+      "Action": [
+        "kms:GenerateDataKey",
+        "kms:Decrypt"
+      ],
       "Resource": "arn:aws:kms:eu-west-1:__ACCT__:key/*",
       "Condition": {
-        "ForAnyValue:StringEquals": { "kms:ResourceAliases": "alias/sp-platform" },
-        "StringEquals": { "kms:ViaService": "s3.eu-west-1.amazonaws.com" }
+        "ForAnyValue:StringEquals": {
+          "kms:ResourceAliases": "alias/sp-platform"
+        },
+        "StringEquals": {
+          "kms:ViaService": "s3.eu-west-1.amazonaws.com"
+        }
+      }
+    },
+    {
+      "Sid": "ResolveAmiParameter",
+      "Effect": "Allow",
+      "Action": [
+        "ssm:GetParameter",
+        "ssm:GetParameters"
+      ],
+      "Resource": "arn:aws:ssm:eu-west-1::parameter/aws/service/ami-amazon-linux-latest/*"
+    },
+    {
+      "Sid": "AppNetworkAndCompute",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:Describe*",
+        "ec2:GetLaunchTemplateData",
+        "ec2:CreateSecurityGroup",
+        "ec2:DeleteSecurityGroup",
+        "ec2:AuthorizeSecurityGroupIngress",
+        "ec2:AuthorizeSecurityGroupEgress",
+        "ec2:RevokeSecurityGroupIngress",
+        "ec2:RevokeSecurityGroupEgress",
+        "ec2:UpdateSecurityGroupRuleDescriptionsIngress",
+        "ec2:UpdateSecurityGroupRuleDescriptionsEgress",
+        "ec2:CreateLaunchTemplate",
+        "ec2:CreateLaunchTemplateVersion",
+        "ec2:ModifyLaunchTemplate",
+        "ec2:DeleteLaunchTemplate",
+        "ec2:DeleteLaunchTemplateVersions",
+        "ec2:RunInstances",
+        "ec2:CreateTags",
+        "ec2:DeleteTags"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "eu-west-1"
+        }
+      }
+    },
+    {
+      "Sid": "AppScalingLoadBalancingWaf",
+      "Effect": "Allow",
+      "Action": [
+        "autoscaling:*",
+        "elasticloadbalancing:*",
+        "wafv2:*"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "eu-west-1"
+        }
+      }
+    },
+    {
+      "Sid": "ReadCertificates",
+      "Effect": "Allow",
+      "Action": [
+        "acm:DescribeCertificate",
+        "acm:ListCertificates",
+        "acm:GetCertificate",
+        "acm:ListTagsForCertificate"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "WafLogGroupAndDelivery",
+      "Effect": "Allow",
+      "Action": [
+        "logs:CreateLogGroup",
+        "logs:DeleteLogGroup",
+        "logs:PutRetentionPolicy",
+        "logs:DeleteRetentionPolicy",
+        "logs:AssociateKmsKey",
+        "logs:DisassociateKmsKey",
+        "logs:DescribeLogGroups",
+        "logs:ListTagsForResource",
+        "logs:ListTagsLogGroup",
+        "logs:TagResource",
+        "logs:UntagResource",
+        "logs:TagLogGroup",
+        "logs:PutResourcePolicy",
+        "logs:DescribeResourcePolicies",
+        "logs:CreateLogDelivery",
+        "logs:DeleteLogDelivery",
+        "logs:GetLogDelivery",
+        "logs:ListLogDeliveries",
+        "logs:UpdateLogDelivery",
+        "logs:StartQuery",
+        "logs:GetQueryResults",
+        "logs:FilterLogEvents"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "CertificateAlarm",
+      "Effect": "Allow",
+      "Action": [
+        "cloudwatch:PutMetricAlarm",
+        "cloudwatch:DeleteAlarms",
+        "cloudwatch:DescribeAlarms",
+        "cloudwatch:TagResource",
+        "cloudwatch:ListTagsForResource"
+      ],
+      "Resource": "arn:aws:cloudwatch:eu-west-1:__ACCT__:alarm:sp-*"
+    },
+    {
+      "Sid": "UsePlatformKeyForEbs",
+      "Effect": "Allow",
+      "Action": [
+        "kms:CreateGrant",
+        "kms:GenerateDataKeyWithoutPlaintext",
+        "kms:Decrypt",
+        "kms:ReEncrypt*",
+        "kms:DescribeKey"
+      ],
+      "Resource": "arn:aws:kms:eu-west-1:__ACCT__:key/*",
+      "Condition": {
+        "ForAnyValue:StringEquals": {
+          "kms:ResourceAliases": "alias/sp-platform"
+        },
+        "StringEquals": {
+          "kms:ViaService": "ec2.eu-west-1.amazonaws.com"
+        }
       }
     }
   ]
