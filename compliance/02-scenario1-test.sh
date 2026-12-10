@@ -49,6 +49,6 @@ aws s3 cp build/scenario1.txt "s3://$B/scenario1.txt" >/dev/null
 aws s3api head-object --bucket "$B" --key scenario1.txt --query '[ServerSideEncryption,SSEKMSKeyId,BucketKeyEnabled]' --output text
 
 echo "== Security Hub findings for this bucket"
-aws securityhub get-findings --filters "{\"ResourceId\":[{\"Value\":\"$B\",\"Comparison\":\"CONTAINS\"}]}" \
+aws securityhub get-findings --filters "{\"ResourceId\":[{\"Value\":\"arn:aws:s3:::$B\",\"Comparison\":\"EQUALS\"}]}" \
   --query 'Findings[].[ProductName,Title,Compliance.Status,Workflow.Status,RecordState,UpdatedAt]' --output text
 echo "Security Hub can lag Config by several minutes. Re-run: bash compliance/02-scenario1-test.sh $B"
