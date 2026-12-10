@@ -1,0 +1,25 @@
+name: try-assume
+
+# Used for the OIDC abuse test: run it from a non-main branch, or copy it into another repo.
+on:
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Show the OIDC subject this run presents
+        run: echo "sub = repo:${{ github.repository }}:ref:${{ github.ref }}"
+
+      - name: Try to assume DevOpsEngineer (should FAIL outside secure-platform/main)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::994893308148:role/DevOpsEngineer
+          aws-region: eu-west-1
+
+      - name: Only reached if the trust policy let us in
+        run: aws sts get-caller-identity

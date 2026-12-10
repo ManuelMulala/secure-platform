@@ -1,0 +1,58 @@
+name: deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  id-token: write   # lets the job request a GitHub OIDC token
+  contents: read
+
+env:
+  AWS_REGION: eu-west-1
+  ROLE_ARN: arn:aws:iam::994893308148:role/DevOpsEngineer
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Assume DevOpsEngineer through OIDC (no stored AWS keys)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.ROLE_ARN }}
+          role-session-name: gha-${{ github.run_id }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Show temporary identity
+        run: aws sts get-caller-identity
+
+      - name: Validate templates
+        run: aws cloudformation validate-template --template-body file://cfn/artifacts.yml
+
+      - name: Deploy artifacts stack
+        run: |
+          aws cloudformation deploy --stack-name sp-artifacts \
+            --template-file cfn/artifacts.yml --no-fail-on-empty-changeset
+
+      - name: Upload build record
+        run: |
+          BUCKET=$(aws cloudformation describe-stacks --stack-name sp-artifacts \
+            --query "Stacks[0].Outputs[?OutputKey=='BucketName'].OutputValue" --output text)
+          echo "run ${{ github.run_id }} commit ${{ github.sha }} at $(date -u +%FT%TZ)" > build-info.txt
+          aws s3 cp build-info.txt "s3://$BUCKET/build-info.txt"
+          echo "BUCKET=$BUCKET" >> "$GITHUB_ENV"
+
+      - name: Permission boundary check - destructive S3 actions must be denied
+        run: |
+          set +e
+          for cmd in "s3api delete-object --bucket $BUCKET --key build-info.txt" "s3api delete-bucket --bucket $BUCKET"; do
+            echo "== aws $cmd"
+            out=$(aws $cmd 2>&1); rc=$?
+            echo "$out"
+            if [ $rc -eq 0 ]; then echo "::error::'$cmd' was allowed - the boundary is not working"; exit 1; fi
+            echo "$out" | grep -q "permissions boundary" || { echo "::error::denied, but not by the permissions boundary"; exit 1; }
+            echo "BLOCKED by the permissions boundary (expected)"
+          done
