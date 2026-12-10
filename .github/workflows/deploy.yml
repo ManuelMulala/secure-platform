@@ -32,10 +32,12 @@ jobs:
       - name: Validate templates
         run: aws cloudformation validate-template --template-body file://cfn/artifacts.yml
 
-      - name: Deploy artifacts stack
+      - name: Deploy artifacts stack (SSE-KMS with the platform key)
         run: |
+          KEY_ARN=$(aws kms describe-key --key-id alias/sp-platform --query KeyMetadata.Arn --output text)
           aws cloudformation deploy --stack-name sp-artifacts \
-            --template-file cfn/artifacts.yml --no-fail-on-empty-changeset
+            --template-file cfn/artifacts.yml --no-fail-on-empty-changeset \
+            --parameter-overrides KmsKeyArn="$KEY_ARN"
 
       - name: Upload build record
         run: |

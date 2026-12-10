@@ -1,0 +1,31 @@
+{
+  "Version": "2012-10-17",
+  "Id": "sp-platform-key",
+  "Statement": [
+    {
+      "Sid": "AccountAdminsUseIamPolicies",
+      "Effect": "Allow",
+      "Principal": { "AWS": "arn:aws:iam::__ACCT__:root" },
+      "Action": "kms:*",
+      "Resource": "*"
+    },
+    {
+      "Sid": "ConfigDeliveryToEncryptedBucket",
+      "Effect": "Allow",
+      "Principal": { "Service": "config.amazonaws.com" },
+      "Action": ["kms:Decrypt", "kms:GenerateDataKey"],
+      "Resource": "*",
+      "Condition": { "StringEquals": { "aws:SourceAccount": "__ACCT__" } }
+    },
+    {
+      "Sid": "CloudWatchLogsEncryption",
+      "Effect": "Allow",
+      "Principal": { "Service": "logs.__REGION__.amazonaws.com" },
+      "Action": ["kms:Encrypt", "kms:Decrypt", "kms:ReEncrypt*", "kms:GenerateDataKey*", "kms:Describe*"],
+      "Resource": "*",
+      "Condition": {
+        "ArnLike": { "kms:EncryptionContext:aws:logs:arn": "arn:aws:logs:__REGION__:__ACCT__:*" }
+      }
+    }
+  ]
+}

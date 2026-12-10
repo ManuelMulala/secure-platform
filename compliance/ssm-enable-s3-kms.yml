@@ -1,0 +1,37 @@
+description: |
+  Secure platform auto-remediation: set an S3 bucket's default encryption to SSE-KMS
+  with the platform customer managed key, then confirm the change.
+schemaVersion: "0.3"
+assumeRole: "{{ AutomationAssumeRole }}"
+parameters:
+  AutomationAssumeRole:
+    type: String
+    description: Role that Systems Manager assumes to run this document
+  BucketName:
+    type: String
+    description: Bucket reported NON_COMPLIANT by AWS Config
+  KmsKeyArn:
+    type: String
+    description: ARN of the customer managed key
+mainSteps:
+  - name: SetKmsDefaultEncryption
+    action: aws:executeAwsApi
+    inputs:
+      Service: s3
+      Api: PutBucketEncryption
+      Bucket: "{{ BucketName }}"
+      ServerSideEncryptionConfiguration:
+        Rules:
+          - ApplyServerSideEncryptionByDefault:
+              SSEAlgorithm: aws:kms
+              KMSMasterKeyID: "{{ KmsKeyArn }}"
+            BucketKeyEnabled: true
+  - name: VerifyKmsDefaultEncryption
+    action: aws:assertAwsResourceProperty
+    inputs:
+      Service: s3
+      Api: GetBucketEncryption
+      Bucket: "{{ BucketName }}"
+      PropertySelector: "$.ServerSideEncryptionConfiguration.Rules[0].ApplyServerSideEncryptionByDefault.KMSMasterKeyID"
+      DesiredValues:
+        - "{{ KmsKeyArn }}"

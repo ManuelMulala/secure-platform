@@ -42,6 +42,22 @@
         "s3:DeleteBucket"
       ],
       "Resource": ["arn:aws:s3:::sp-*", "arn:aws:s3:::sp-*/*"]
+    },
+    {
+      "Sid": "FindPlatformKey",
+      "Effect": "Allow",
+      "Action": "kms:DescribeKey",
+      "Resource": "arn:aws:kms:eu-west-1:__ACCT__:key/*"
+    },
+    {
+      "Sid": "UsePlatformKeyForS3",
+      "Effect": "Allow",
+      "Action": ["kms:GenerateDataKey", "kms:Decrypt"],
+      "Resource": "arn:aws:kms:eu-west-1:__ACCT__:key/*",
+      "Condition": {
+        "ForAnyValue:StringEquals": { "kms:ResourceAliases": "alias/sp-platform" },
+        "StringEquals": { "kms:ViaService": "s3.eu-west-1.amazonaws.com" }
+      }
     }
   ]
 }

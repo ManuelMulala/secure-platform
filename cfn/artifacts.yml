@@ -1,5 +1,10 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: Secure platform - deployment artifacts bucket, deployed by GitHub Actions through OIDC
+Parameters:
+  KmsKeyArn:
+    Type: String
+    AllowedPattern: "arn:aws:kms:.+:key/.+"
+    Description: ARN of alias/sp-platform (the Config rule compares the full key ARN)
 Resources:
   ArtifactsBucket:
     Type: AWS::S3::Bucket
@@ -8,7 +13,9 @@ Resources:
       BucketEncryption:
         ServerSideEncryptionConfiguration:
           - ServerSideEncryptionByDefault:
-              SSEAlgorithm: AES256
+              SSEAlgorithm: aws:kms
+              KMSMasterKeyID: !Ref KmsKeyArn
+            BucketKeyEnabled: true
       VersioningConfiguration:
         Status: Enabled
       PublicAccessBlockConfiguration:
